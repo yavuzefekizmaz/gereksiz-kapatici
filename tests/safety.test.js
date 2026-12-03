@@ -47,7 +47,7 @@ test('normal close uses encoded PowerShell, session/path/window checks and no fo
   const { optimizer, commands } = loadOptimizer(async () => ({
     stdout: JSON.stringify([{ name: 'chrome.exe', path: 'C:\\Apps\\chrome.exe', closed: true }])
   }));
-  const result = await optimizer.killProcesses([' CHROME ', 'chrome.exe']);
+  const result = await optimizer.killProcesses([' CHROME ', 'chrome.exe'],[],{forceTrayApps:false});
   assert.equal(commands.length, 1);
   const [exe, args, options] = commands[0];
   assert.equal(exe, 'powershell.exe');
@@ -62,6 +62,19 @@ test('normal close uses encoded PowerShell, session/path/window checks and no fo
   assert.doesNotMatch(script, /taskkill|Stop-Process|\.Kill\(/i);
   assert.equal(result.killed[0], 'chrome.exe');
   assert.equal(result.closedApps[0].path, 'C:\\Apps\\chrome.exe');
+});
+
+test('selected browser background exit preserves visible windows and rechecks process identity',async()=>{
+  const {optimizer,commands}=loadOptimizer();
+  await optimizer.killProcesses(['msedge.exe','chrome.exe']);
+  for(const command of commands){const script=Buffer.from(command[1].at(-1),'base64').toString('utf16le');
+    assert.match(script,/Request all browser windows first/);
+    assert.match(script,/\$visible.Count -gt 0/);
+    assert.match(script,/window-still-open/);
+    assert.match(script,/\$current.Path -ieq \$exePath/);
+    assert.match(script,/Ticks -eq \$startedAt/);
+    assert.doesNotMatch(script,/taskkill|Stop-Service|Stop-Process/);
+  }
 });
 
 test('absent, refused, timed-out and failed closes are never added to restore history', async () => {

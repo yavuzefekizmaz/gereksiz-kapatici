@@ -1,4 +1,7 @@
-# Voldena 1.6.4
+# Voldena 1.6.5
+
+- Fixes selected browsers retaining background workers after window closure. Requests all windows to close first; the existing selected-app termination setting can then stop remaining same-session, same-path, same-start-time browser PIDs only when no window remains. A refusing window or save prompt stays open. System/driver/launcher and protected-app exclusions remain in force.
+- Three-minute normal exit remains configurable. Existing user preferences are preserved by setup; disabled exit is not silently reset for all users.
 
 - Protection suggestions now start collapsed in a separate panel, with a clear gap and heading before the protected list. Opening or closing the suggestions does not change protected apps.
 - Native artwork now discovers installed/running app locations once when first requested, so protected apps do not depend on previously opening the application picker. Friendly application names also resolve to known EXE artwork.
