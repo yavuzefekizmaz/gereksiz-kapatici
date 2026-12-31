@@ -280,3 +280,108 @@ if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Output $_.Message };
       Buffer.from(parser, 'utf16le').toString('base64')], { timeout: 10000, windowsHide: true });
   }
 });
+
+test('tray-minimizing communication apps get bounded PID-verified exit only when forceTrayApps is true', async () => {
+  const { optimizer, commands } = loadOptimizer();
+  await optimizer.killProcesses(['discord.exe', 'spotify.exe', 'telegram.exe', 'whatsapp.exe']);
+  const scripts = commands.map(command => Buffer.from(command[1].at(-1), 'base64').toString('utf16le'));
+  assert.equal(scripts.length, 5); // whatsapp.exe expands whatsapp.root.exe
+  assert.ok(scripts.some(script => script.includes("-Name 'whatsapp.root'")));
+  for (const script of scripts) {
+    assert.match(script, /\$current\.Kill\(\)/);
+    assert.match(script, /StartTime\.ToUniversalTime\(\)\.Ticks -eq \$startedAt/);
+    assert.match(script, /\$current\.Path -ieq \$exePath/);
+    assert.doesNotMatch(script, /taskkill|Stop-Service|Stop-Process|\/T\b/);
+  }
+
+  const disabled = loadOptimizer();
+  await disabled.optimizer.killProcesses(['discord.exe', 'spotify.exe', 'telegram.exe', 'whatsapp.exe'], [], { forceTrayApps: false });
+  assert.equal(disabled.commands.length, 5);
+  for (const command of disabled.commands) {
+    const script = Buffer.from(command[1].at(-1), 'base64').toString('utf16le');
+    assert.doesNotMatch(script, /\.Kill\(/);
+  }
+});
+
+test('powertoys.exe expands known modules, runs before them, and respects protected modules', async () => {
+  const { optimizer, commands } = loadOptimizer();
+  await optimizer.killProcesses(['powertoys.awake.exe', 'powertoys.exe'], ['powertoys.fancyzones.exe']);
+  const scripts = commands.map(command => Buffer.from(command[1].at(-1), 'base64').toString('utf16le'));
+  assert.match(scripts[0], /Get-Process -Name 'powertoys'/);
+  assert.ok(scripts.some(script => script.includes("Get-Process -Name 'powertoys.awake'")));
+  assert.ok(scripts.some(script => script.includes("Get-Process -Name 'powertoys.powerlauncher'")));
+  assert.ok(scripts.some(script => script.includes("Get-Process -Name 'microsoft.cmdpal.ext.powertoys'")));
+  assert.ok(scripts.every(script => !script.includes("Get-Process -Name 'powertoys.fancyzones'")));
+});
+
+test('obs64.exe and winword.exe remain strictly window-close-only even when forceTrayApps is true', async () => {
+  const { optimizer, commands } = loadOptimizer();
+  await optimizer.killProcesses(['obs64.exe', 'winword.exe'], [], { forceTrayApps: true });
+  assert.equal(commands.length, 2);
+  for (const command of commands) {
+    const script = Buffer.from(command[1].at(-1), 'base64').toString('utf16le');
+    assert.match(script, /CloseMainWindow\(\)/);
+    assert.doesNotMatch(script, /\.Kill\(/);
+    assert.doesNotMatch(script, /taskkill|Stop-Service|Stop-Process|\/T\b/);
+  }
+});
+
+test('access-denied entries fail explicitly without entering closedApps', async () => {
+  const { optimizer } = loadOptimizer(async () => ({
+    stdout: JSON.stringify([{ name: 'discord.exe', path: '', closed: false, method: 'access-denied' }])
+  }));
+  const result = await optimizer.killProcesses(['discord.exe']);
+  assert.equal(result.closedApps.length, 0);
+  assert.equal(result.killed.length, 0);
+  assert.deepEqual(Array.from(result.failed), ['discord.exe']);
+  assert.equal(result.details[0].outcome, 'failed');
+  assert.equal(result.details[0].reason, 'access-denied');
+  assert.equal(result.details[0].accessDeniedInstances, 1);
+});
+
+test('window-still-open results preserve reason in details', async () => {
+  const { optimizer } = loadOptimizer(async () => ({
+    stdout: JSON.stringify([{ name: 'chrome.exe', path: 'C:\\Apps\\chrome.exe', closed: false, method: 'window-still-open' }])
+  }));
+  const result = await optimizer.killProcesses(['chrome.exe']);
+  assert.equal(result.closedApps.length, 0);
+  assert.deepEqual(Array.from(result.failed), ['chrome.exe']);
+  assert.equal(result.details[0].outcome, 'failed');
+  assert.equal(result.details[0].reason, 'window-still-open');
+});
+
+test('getClosePolicy classifies supported categories and rejects hardware tools, drivers, IDEs and WebView2', () => {
+  assert.deepEqual(
+    RamOptimizer.getClosePolicy('chrome.exe'),
+    { input: 'chrome.exe', normalized: 'chrome.exe', supported: true, category: 'browser', trayFallback: true, reason: 'browser-background' }
+  );
+  assert.deepEqual(
+    RamOptimizer.getClosePolicy('Discord'),
+    { input: 'Discord', normalized: 'discord.exe', supported: true, category: 'tray', trayFallback: true, reason: 'tray-exit' }
+  );
+  assert.deepEqual(
+    RamOptimizer.getClosePolicy('nvidia app.exe'),
+    { input: 'nvidia app.exe', normalized: 'nvidia app.exe', supported: true, category: 'window-only', trayFallback: false, reason: 'window-close-only' }
+  );
+  assert.deepEqual(
+    RamOptimizer.getClosePolicy('wallpaper64.exe'),
+    { input: 'wallpaper64.exe', normalized: 'wallpaper64.exe', supported: true, category: 'wallpaper', trayFallback: false, reason: 'official-stop' }
+  );
+  assert.equal(RamOptimizer.getClosePolicy('steam.exe').reason, 'launcher');
+  assert.equal(RamOptimizer.getClosePolicy('steam.exe').supported, false);
+  assert.equal(RamOptimizer.getClosePolicy('explorer.exe').reason, 'system');
+  assert.equal(RamOptimizer.getClosePolicy('explorer.exe').supported, false);
+  assert.equal(RamOptimizer.getClosePolicy('unknown.exe').reason, 'unsupported');
+  assert.equal(RamOptimizer.getClosePolicy('unknown.exe').supported, false);
+
+  for (const excluded of [
+    'lghub.exe', 'icue.exe', 'msiafterburner.exe',
+    'nvcontainer.exe', 'nvidia overlay.exe',
+    'code.exe', 'cursor.exe', 'antigravity.exe',
+    'msedgewebview2.exe'
+  ]) {
+    assert.equal(RamOptimizer.isCloseableProcess(excluded), false, `${excluded} must remain unsupported`);
+    assert.equal(RamOptimizer.getClosePolicy(excluded).supported, false, `${excluded} policy must be unsupported`);
+  }
+});
+
