@@ -74,3 +74,26 @@ span.close-policy {
 .picker-item-text .close-policy, .bulk-app-copy .close-policy { margin-top: 4px; }
 .app-pill:has(.close-policy) { flex-wrap: wrap; max-width: 100%; overflow-wrap: anywhere; }
 .app-pill .app-pill-remove { order: 1; }
+
+/* Override the fixed form colors in main.css on the audit and selection screens. */
+:is(#audit-search, #modal-app-picker .form-input, #modal-rule .form-input, .bulk-modal .form-input) {
+  background: var(--theme-input) !important;
+  color: var(--text-main) !important;
+}
+:is(#audit-search, #modal-app-picker .form-input, #modal-rule .form-input, .bulk-modal .form-input)::placeholder {
+  color: var(--text-muted);
+}
+#modal-app-picker .picker-content-area { background: var(--theme-bg); }
+#modal-app-picker .picker-item-name, #modal-rule .app-pill { color: var(--text-main); }
+#modal-app-picker .picker-item-left { min-width: 0; }
+#modal-app-picker .picker-item { gap: 8px; }
+#modal-app-picker .picker-item-sub { display: block; }
+#modal-app-picker .close-policy { white-space: normal; }
+#modal-app-picker .picker-item.selected, #modal-rule .app-pill {
+  background: color-mix(in srgb, var(--primary) 10%, var(--theme-card));
+  border-color: var(--primary);
+}
+#tab-settings .switch input:not(:checked) + .slider { background: var(--text-muted); }
+#tab-settings .switch input:not(:checked) + .slider::before { background: var(--theme-card); }
+#tab-settings .switch input:checked + .slider::before { background: var(--theme-bg); }
+#tab-background-audit button:disabled { cursor: progress; opacity: .65; }

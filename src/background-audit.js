@@ -82,15 +82,18 @@
       busy = true;
       const panel = byId('tab-background-audit');
       panel.setAttribute('aria-busy', 'true');
+      search.readOnly = true;
+      panel.querySelectorAll('button').forEach(item => item.disabled = true);
       status.textContent = 'İşlem sürüyor…';
       try {
-        const result = await run();
-        status.textContent = result?.message || result || '';
+        status.textContent = await run();
       } catch (error) {
         status.textContent = 'İşlem tamamlanamadı. ' + error.message;
       } finally {
         busy = false;
         panel.removeAttribute('aria-busy');
+        search.readOnly = false;
+        panel.querySelectorAll('button').forEach(item => item.disabled = false);
       }
     };
     return button;
@@ -119,7 +122,7 @@
     if (app.exe || !app.startupOnly) row.dataset.appExe = app.exe || app.name;
     const info = node('div', '', 'audit-info');
     const uptime = app.uptimeMinutes == null ? 'Süre bilinmiyor' : number(app.uptimeMinutes) + ' dk';
-    const details = app.startupOnly ? app.exe || 'Başlangıç kaydı' :
+    const details = app.closed ? 'Kapatıldı' : app.startupOnly ? app.exe || 'Başlangıç kaydı' :
       [app.backgroundOnly ? 'Arka planda' : 'Pencereli', app.instanceCount + ' süreç',
         number(app.totalMemoryMb) + ' MB', uptime].join(' · ');
     info.append(node('strong', app.name), node('small', details));
@@ -129,7 +132,6 @@
     if (app.isLauncher) tags.append(node('span', 'Başlatıcı'));
     if (app.isGame) tags.append(node('span', 'Oyun'));
     if (app.inGameCloseList) tags.append(node('span', 'Toplu listede'));
-    if (app.closed) tags.append(node('span', 'Kapatıldı'));
     if (!app.startupOnly || app.exe) window.closeBadges.add(tags, app.exe || app.name, app.closePolicy);
     info.append(tags);
     row.append(info);
@@ -140,6 +142,12 @@
           const result = await api.closeSingleApp(app.name);
           if (result.success) {
             app.closed = true;
+            if (app.backgroundOnly) {
+              audit.summary.backgroundOnlyCount--;
+              audit.summary.backgroundCloseableCount--;
+              audit.summary.backgroundMemoryMb = Math.max(0, audit.summary.backgroundMemoryMb - app.totalMemoryMb);
+            }
+            app.classification = 'closed';
             render();
           }
           return result.message;
@@ -188,7 +196,7 @@
     };
     filters.append(button);
   });
-  search.oninput = render;
+  search.oninput = () => { if (!busy) render(); };
   const refresh = action(byId('audit-refresh'), async () => {
     audit = await api.getBackgroundAudit();
     render();
