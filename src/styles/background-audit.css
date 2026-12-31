@@ -1,0 +1,76 @@
+#audit-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+#audit-summary > div, .audit-row {
+  background: var(--theme-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+}
+#audit-summary, .audit-info small, #audit-status {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+#audit-summary strong {
+  display: block;
+  font-size: 22px;
+  margin-top: 6px;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+.audit-tools, .audit-row, .audit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.audit-tools { margin: 16px 0; }
+#audit-search { width: 100%; }
+#tab-background-audit button {
+  cursor: pointer;
+  font-size: 12px;
+  padding: 8px 10px;
+  white-space: normal;
+}
+#audit-filters button {
+  border-radius: 16px;
+  background: var(--theme-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+}
+#audit-filters button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--theme-card));
+  font-weight: 700;
+}
+#tab-background-audit :focus-visible, [data-tab="background-audit"]:focus-visible,
+#setting-tray:focus-visible + .slider {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+#tab-background-audit[aria-busy="true"] button { cursor: progress; }
+#audit-folder[hidden] { display: none; }
+#audit-list { display: grid; gap: 10px; margin-top: 12px; color: var(--text-main); }
+.audit-info { flex: 1 1 215px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.audit-info small { display: block; margin: 5px 0; }
+.audit-tags { gap: 4px; }
+.audit-tags span, .close-policy {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--theme-input);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+}
+span.close-policy {
+  background: color-mix(in srgb, var(--primary) 10%, var(--theme-card));
+}
+.picker-item-text .close-policy, .bulk-app-copy .close-policy { margin-top: 4px; }
+.app-pill:has(.close-policy) { flex-wrap: wrap; max-width: 100%; overflow-wrap: anywhere; }
+.app-pill .app-pill-remove { order: 1; }

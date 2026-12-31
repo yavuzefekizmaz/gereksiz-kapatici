@@ -53,6 +53,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       for(const candidate of filtered){const row=el('label','bulk-row');row.dataset.appExe=candidate.path||candidate.name;row.dataset.system=String(!!candidate.system);
         const input=el('input');input.type='checkbox';input.checked=selected.has(candidate.name);input.disabled=candidate.protected||candidate.supported===false;
         const copy=el('span','bulk-app-copy');copy.append(el('strong','',candidate.name),el('small','',candidate.protected?'Korumalı · açık kalır':candidate.supported===false?'Windows / hizmet / destek dışı · kapatılmaz':candidate.running?`Açık · ${Math.round(candidate.memoryMb||0)} MB RAM`:'Şu anda kapalı'));
+        window.closeBadges.add(copy, candidate.name, candidate.closePolicy);
         row.append(input,copy);input.onchange=()=>{if(input.checked)selected.add(candidate.name);else selected.delete(candidate.name);};list.appendChild(row);}
     }
     search.oninput=render;

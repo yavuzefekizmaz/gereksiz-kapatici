@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles/experience.css">
   <link rel="stylesheet" href="styles/polish.css">
   <link rel="stylesheet" href="vendor/fontawesome/package/css/all.min.css">
+  <link rel="stylesheet" href="styles/background-audit.css">
 </head>
 <body>
 
@@ -54,6 +55,10 @@
           <li class="nav-item" data-tab="disk">
             <i class="fa-solid fa-hard-drive"></i>
             <span>Disk Temizliği</span>
+          </li>
+          <li class="nav-item" data-tab="background-audit" tabindex="0" role="button">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>Arka Plan &amp; Başlangıç</span>
           </li>
           <li class="nav-item" data-tab="settings">
             <i class="fa-solid fa-gear"></i>
@@ -430,6 +435,25 @@
       </section>
 
       <!-- TAB 6: SETTINGS -->
+      <section class="tab-content" id="tab-background-audit">
+        <div class="section-header">
+          <h1 class="section-title">Arka Plan &amp; Başlangıç</h1>
+          <p class="section-desc">Liste son taramayı gösterir. Değişiklikleri görmek için Yenile’ye basın.</p>
+        </div>
+        <div id="audit-summary"></div>
+        <div class="audit-tools">
+          <button class="btn btn-secondary" id="audit-refresh">Yenile</button>
+          <button class="btn btn-secondary" id="audit-copy">Raporu Kopyala</button>
+          <button class="btn btn-secondary" id="audit-save">background-audit.txt Kaydet</button>
+          <button class="btn btn-secondary" id="audit-settings">Windows Başlangıç Ayarlarını Aç</button>
+          <button class="btn-link" id="audit-folder" hidden>Klasörde göster</button>
+        </div>
+        <input class="form-input" id="audit-search" type="search" placeholder="Uygulama veya başlangıç kaydı ara…" aria-label="Uygulama veya başlangıç kaydı ara">
+        <div class="audit-tools" id="audit-filters" role="group" aria-label="Görünüm"></div>
+        <p role="status" id="audit-status"></p>
+        <div id="audit-list"></div>
+      </section>
+
       <section class="tab-content" id="tab-settings">
         <div class="section-header">
           <h1 class="section-title">Uygulama Ayarları & Optimizasyon Seviyesi</h1>
@@ -568,6 +592,14 @@
               </label>
             </div>
           </div>
+        </div>
+
+        <div class="glass-card setting-card-item">
+          <div class="setting-item-left"><div class="setting-text">
+            <div class="setting-title" id="tray-label">Seçili tepsi uygulamalarını ve tarayıcıları tamamen kapat</div>
+            <div class="setting-desc" id="tray-help">Açıkken desteklenen arka plan süreçleri gerekirse sonlandırılır. Kapalıyken yalnızca normal pencere kapatma isteği gönderilir.</div>
+          </div></div>
+          <label class="switch"><input type="checkbox" id="setting-tray" aria-labelledby="tray-label" aria-describedby="tray-help" checked disabled><span class="slider"></span></label>
         </div>
 
         <div class="glass-card setting-card-item">
@@ -942,6 +974,7 @@
   <script src="cleanup-preview.js"></script>
   <script src="app-picker-data.js"></script>
   <script src="disk-scan-cache.js"></script>
+  <script src="background-audit.js"></script>
   <script src="renderer.js"></script>
   <script src="experience.js"></script>
   <script src="polish.js"></script>

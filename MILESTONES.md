@@ -47,7 +47,7 @@
 - `background-audit.txt` dışa aktarımı ve panoya kopyalama desteği eklendi (kullanıcı eve döndüğünde tek tıkla rapor paylaşıp kalan bilinmeyen arka plan uygulamalarını birlikte inceleyebilir).
 - `get-bulk-candidates` artık her uygulama için tüm örneklerin toplam RAM'ini, `instanceCount`, `backgroundOnly` ve `closePolicy` bilgisini döndürür.
 
-### Milestone 3 — Arayüz ve Kullanıcı Deneyimi (UI / UX) ⏳ (ChatGPT'ye Atandı)
+### Milestone 3 — Arayüz ve Kullanıcı Deneyimi (UI / UX) ⏳ (Arayüz uygulandı, Windows testi ve kullanıcı onayı bekleniyor)
 **İzin verilen dosyalar:** Yalnızca `src/*` ve bu dosyadaki (`MILESTONES.md`) Milestone 3 durum satırı.
 
 ChatGPT'nin yapacağı görevler:

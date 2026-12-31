@@ -478,6 +478,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <i class="fa-solid fa-xmark app-pill-remove" title="Listeden Çıkar"></i>
       `;
 
+      if (containerId === 'pills-close-list') window.closeBadges.add(pill, item);
       pill.querySelector('.app-pill-remove').addEventListener('click', (e) => {
         e.stopPropagation();
         onRemoveCallback(idx);
@@ -800,6 +801,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAllPickerPanes(inputPickerSearch.value.toLowerCase().trim());
       });
 
+      if (pickerTargetMode === 'close') window.closeBadges.add(card, app.exe);
       container.appendChild(card);
     });
   };
@@ -830,7 +832,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="picker-item-icon"><i class="fa-solid fa-window-maximize"></i></div>
           <div class="picker-item-text">
             <div class="picker-item-name">${escapeHTML(app.name)}</div>
-            <div class="picker-item-sub">${app.exe ? app.exe : (app.publisher || 'Yüklü Program')}</div>
+            <div class="picker-item-sub">${escapeHTML(app.exe || app.publisher || 'Yüklü Program')}</div>
           </div>
         </div>
         <div class="picker-item-right">
@@ -854,6 +856,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAllPickerPanes(inputPickerSearch.value.toLowerCase().trim());
       });
 
+      if (pickerTargetMode === 'close') window.closeBadges.add(item, exeKey);
       container.appendChild(item);
     });
   };
@@ -942,6 +945,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAllPickerPanes(inputPickerSearch.value.toLowerCase().trim());
       });
 
+      if (pickerTargetMode === 'close') window.closeBadges.add(item, p.name);
       container.appendChild(item);
     });
   };
@@ -1503,6 +1507,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   const chkAutoGameDetectionSettings = document.getElementById('setting-auto-game-detection-settings');
   const chkKeepExplorerSettings = document.getElementById('setting-keep-explorer');
 
+  const tray = document.getElementById('setting-tray');
+  tray.checked = settings.forceCloseSelectedTrayApps !== false;
+  tray.disabled = false;
+  tray.onchange = async () => {
+    tray.disabled = true;
+    try {
+      await api.updateSettings({forceCloseSelectedTrayApps: tray.checked});
+    } catch {
+      tray.checked = !tray.checked;
+      showToast('Tepsi ayarı kaydedilemedi.');
+    } finally {
+      tray.disabled = false;
+    }
+    window.closeBadges.refresh();
+  };
+  window.closeBadges.refresh();
   if (chkAutostart) chkAutostart.checked = !!settings.autoStartOnBoot;
   if (chkAutoExit) chkAutoExit.checked=settings.exitAfterOptimization!==false;
   chkAutoExit?.addEventListener('change',async e=>{const updated=await api.updateSettings({exitAfterOptimization:e.target.checked});if(!e.target.checked)exitDeadline=null;if(chkAutoRestore){chkAutoRestore.disabled=false;chkAutoRestore.checked=updated.autoRestoreOnExit;}});
