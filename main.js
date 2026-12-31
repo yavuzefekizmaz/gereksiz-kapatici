@@ -429,12 +429,78 @@ app.whenReady().then(() => {
   });
   safeHandle('get-startup-context',()=>({hiddenLaunch:process.argv.includes('--startup')||process.argv.includes('--hidden'),testMode,canConfigureStartup:testMode||(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_FILE)}));
   safeHandle('get-bulk-candidates',async(_,showAll=false)=>{
-    if(testMode)return [{name:'chrome.exe',running:true,protected:false},{name:'discord.exe',running:false,protected:true}];
+    if(testMode)return [{name:'chrome.exe',running:true,protected:false,supported:true,system:false,instanceCount:2,backgroundOnly:false,memoryMb:210,closePolicy:RamOptimizer.getClosePolicy('chrome.exe')},{name:'discord.exe',running:false,protected:true,supported:true,system:false,instanceCount:0,backgroundOnly:false,memoryMb:0,closePolicy:RamOptimizer.getClosePolicy('discord.exe')}];
     const running=await AppScanner.getRunningProcesses({throwOnError:true,currentSessionOnly:true});
     const protectedSet=new Set([...ruleStore.getProtectedApps(),...ruleStore.getRules().map(rule=>rule.triggerProcess)].map(name=>RamOptimizer.normalizeProcessName(name)));
     const configured=[...(ruleStore.getSettings().defaultCloseTargets||[]),...(ruleStore.getSettings().quickIdleCloseTargets||['anydesk.exe']),...ruleStore.getRules().flatMap(rule=>rule.closeTargets||[])].map(name=>RamOptimizer.normalizeProcessName(name)).filter(Boolean);
     const names=[...new Set(showAll?[...configured,...RamOptimizer.supportedCloseTargets(),...running.map(row=>row.name.toLowerCase())]:configured)];
-    return names.map(name=>{const row=running.find(row=>row.name.toLowerCase()===name);return {name,running:!!row,path:row?.path,memoryMb:row?.memoryMb||0,protected:protectedSet.has(name),supported:RamOptimizer.isCloseableProcess(name),system:!RamOptimizer.isCloseableProcess(name)&&(/\\windows\\/i.test(row?.path||'')||require('./lib/app-icons').systemName.test(name))};});
+    const grouped=new Map();
+    for(const row of running){
+      const key=row.name.toLowerCase();
+      const entry=grouped.get(key)||{instanceCount:0,windowCount:0,memoryMb:0,path:row.path||''};
+      entry.instanceCount++;
+      if(row.hasWindow===true||(typeof row.title==='string'&&row.title.trim().length>0))entry.windowCount++;
+      entry.memoryMb+=Number(row.memoryMb)||0;
+      if(!entry.path&&row.path)entry.path=row.path;
+      grouped.set(key,entry);
+    }
+    return names.map(name=>{const info=grouped.get(name);const closePolicy=RamOptimizer.getClosePolicy(name);return {name,running:!!info,path:info?.path,memoryMb:Number((info?.memoryMb||0).toFixed(1)),instanceCount:info?.instanceCount||0,backgroundOnly:!!info&&info.windowCount===0,protected:protectedSet.has(name),supported:closePolicy.supported,closePolicy,system:!closePolicy.supported&&(/\\windows\\/i.test(info?.path||'')||require('./lib/app-icons').systemName.test(name))};});
+  });
+  const BackgroundInspector=require('./lib/background-inspector');
+  const buildBackgroundAudit=()=>testMode?{
+    generatedAt:'2026-12-31T00:00:00.000Z',
+    summary:{totalUserApps:2,backgroundOnlyCount:2,backgroundCloseableCount:1,backgroundUnsupportedCount:1,backgroundMemoryMb:325.5,startupEnabledCount:1,startupDisabledCount:0,runningFromStartupCount:1},
+    apps:[
+      {name:'discord.exe',instanceCount:2,windowCount:0,backgroundOnly:true,totalMemoryMb:245.5,paths:['C:\\Users\\<kullanıcı>\\AppData\\Local\\Discord\\app\\Discord.exe'],titles:[],uptimeMinutes:90,dangerLevel:'safe',isSystem:false,isGame:false,isLauncher:false,isProtected:false,closePolicy:RamOptimizer.getClosePolicy('discord.exe'),startsWithWindows:true,startupItems:[{name:'Discord',source:'registry',scope:'user',command:'"C:\\Users\\<kullanıcı>\\AppData\\Local\\Discord\\Update.exe" --processStart Discord.exe',location:'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',exe:'discord.exe',enabled:true}],inGameCloseList:true,inIdleCloseList:false,classification:'background-closeable'},
+      {name:'examplehelper.exe',instanceCount:1,windowCount:0,backgroundOnly:true,totalMemoryMb:80,paths:['C:\\Program Files\\Example\\ExampleHelper.exe'],titles:[],uptimeMinutes:120,dangerLevel:'safe',isSystem:false,isGame:false,isLauncher:false,isProtected:false,closePolicy:RamOptimizer.getClosePolicy('examplehelper.exe'),startsWithWindows:false,startupItems:[],inGameCloseList:false,inIdleCloseList:false,classification:'background-unsupported'}
+    ],
+    startupEntries:[{name:'Discord',source:'registry',scope:'user',command:'"C:\\Users\\<kullanıcı>\\AppData\\Local\\Discord\\Update.exe" --processStart Discord.exe',location:'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',exe:'discord.exe',enabled:true}]
+  }:BackgroundInspector.inspect({appScanner:AppScanner,ruleStore,gameDetector,ramOptimizer:RamOptimizer});
+  safeHandle('get-background-audit',()=>buildBackgroundAudit());
+  safeHandle('copy-background-audit',async()=>{
+    const audit=await buildBackgroundAudit();
+    const text=BackgroundInspector.formatAuditReport(audit);
+    require('electron').clipboard.writeText(text);
+    journal?.record('background-audit-copied',{summary:audit.summary});
+    return {success:true,text};
+  });
+  safeHandle('export-background-audit',async()=>{
+    const audit=await buildBackgroundAudit();
+    const text=BackgroundInspector.formatAuditReport(audit);
+    const file=path.join(app.getPath('userData'),'background-audit.txt');
+    fs.writeFileSync(file,text,'utf8');
+    journal?.record('background-audit-exported',{path:file,summary:audit.summary});
+    return {success:true,path:file};
+  });
+  safeHandle('close-single-app',async(_,rawName)=>{
+    const name=RamOptimizer.normalizeProcessName(rawName);
+    if(!name)return {success:false,report:null,message:'Geçersiz uygulama adı.'};
+    if(!RamOptimizer.isCloseableProcess(name))return {success:false,report:null,message:'Bu uygulama güvenlik nedeniyle desteklenmiyor ve kapatılamaz.'};
+    if(testMode)return {success:false,report:null,message:'Yalıtılmış test: gerçek uygulamalar kapatılmadı.'};
+    if(processMonitor.isProcessing||processMonitor.installing)return {success:false,report:null,message:'Devam eden işlem tamamlanınca yeniden deneyin.'};
+    const protectedApps=[...ruleStore.getProtectedApps(),...ruleStore.getRules().map(rule=>rule.triggerProcess)].filter(Boolean);
+    const protectedSet=new Set(protectedApps.map(item=>RamOptimizer.normalizeProcessName(item)).filter(Boolean));
+    if(protectedSet.has(name))return {success:false,report:null,message:'Bu uygulama korumalı listede olduğu için kapatılamaz.'};
+    const answer=await dialog.showMessageBox(mainWindow,{type:'question',buttons:['Vazgeç','Uygulamayı kapat'],defaultId:0,cancelId:0,message:`${name} kapatılsın mı?`,detail:'Seçili uygulama için önce normal kapatma isteği gönderilir. Desteklenen tepsi uygulamalarında gerekirse yalnızca aynı oturum ve doğrulanmış süreç kimliği sonlandırılır. Kaydedilmemiş çalışmalarınızı önce kaydedin.'});
+    if(answer.response!==1)return {success:false,report:null,message:'İptal edildi; uygulama kapatılmadı.'};
+    const running=await AppScanner.getRunningProcesses({throwOnError:true,currentSessionOnly:true});
+    const allowedPaths=[...new Set(running.filter(row=>RamOptimizer.normalizeProcessName(row.name)===name&&row.path).map(row=>row.path))];
+    if(!allowedPaths.length)return {success:false,report:null,message:'Uygulama şu anda çalışmıyor veya yol bilgisi alınamadı.'};
+    const report=await RamOptimizer.killProcesses([name],protectedApps,{allowedPaths,forceTrayApps:ruleStore.getSettings().forceCloseSelectedTrayApps!==false,onEvent:(event,details)=>journal?.record(event,details)});
+    journal?.record('single-app-close-result',report);
+    const success=report.closedApps.length>0&&report.failed.length===0;
+    const message=success?`${name} kapatıldı.`:report.killed.length>0?`${name} kısmen kapatıldı.`:`${name} kapatılamadı. Ayrıntılar İşlem Günlükleri bölümünde.`;
+    return {success,report,message};
+  });
+  safeHandle('open-windows-startup-settings',async()=>{
+    if(process.platform!=='win32'||testMode)return {success:false,message:'Yalnızca Windows üzerinde kullanılabilir.'};
+    await shell.openExternal('ms-settings:startupapps');
+    return {success:true};
+  });
+  safeHandle('get-close-policies',(_,names)=>{
+    const list=Array.isArray(names)?names.slice(0,500):[];
+    const policies=Object.fromEntries(list.filter(item=>typeof item==='string').map(item=>[item,RamOptimizer.getClosePolicy(item)]));
+    return {supported:RamOptimizer.supportedCloseTargets(),policies};
   });
   safeHandle('get-app-icons',(_,targets)=>appIcons.batch(targets));
   safeHandle('get-diagnostics',()=>journal.text().slice(-180000));
