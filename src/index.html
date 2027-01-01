@@ -448,9 +448,22 @@
           <button class="btn btn-secondary" id="audit-settings">Windows Başlangıç Ayarlarını Aç</button>
           <button class="btn-link" id="audit-folder" hidden>Klasörde göster</button>
         </div>
-        <input class="form-input" id="audit-search" type="search" placeholder="Uygulama veya başlangıç kaydı ara…" aria-label="Uygulama veya başlangıç kaydı ara">
+        <div class="audit-query">
+          <input class="form-input" id="audit-search" type="search" placeholder="Uygulama veya başlangıç kaydı ara…" aria-label="Uygulama veya başlangıç kaydı ara">
+          <select id="audit-sort" aria-label="Sonuçları sırala">
+            <option value="">Önerilen sıra</option>
+            <option value="totalMemoryMb">RAM · en yüksek</option>
+            <option value="instanceCount">Süreç · en fazla</option>
+            <option value="uptimeMinutes">Süre · en uzun</option>
+            <option value="name">Ad · A–Z</option>
+          </select>
+          <button id="audit-reset" class="btn btn-secondary">Sıfırla</button>
+        </div>
         <div class="audit-tools" id="audit-filters" role="group" aria-label="Görünüm"></div>
-        <p role="status" id="audit-status"></p>
+        <div class="audit-meta">
+          <output id="audit-count"></output>
+          <p role="status" id="audit-status"></p>
+        </div>
         <div id="audit-list"></div>
       </section>
 
@@ -701,7 +714,7 @@
       <!-- Close Targets (Kapatılacak Uygulamalar) -->
       <div class="form-group">
         <div class="form-label-row">
-          <label class="form-label">Oyun açılınca bunları kapat</label>
+          <label class="form-label">Oyun açılınca bunları kapat <span class="target-count" role="status" id="close-count"></span></label>
         </div>
 
         <div class="manual-add-row">
@@ -725,7 +738,7 @@
       <!-- Launch Targets (Otomatik Açılacak Yan Uygulamalar) -->
       <div class="form-group">
         <div class="form-label-row">
-          <label class="form-label">Oyunla birlikte bunları aç (isteğe bağlı)</label>
+          <label class="form-label">Oyunla birlikte bunları aç (isteğe bağlı) <span class="target-count" role="status" id="launch-count"></span></label>
         </div>
 
         <div class="manual-add-row">

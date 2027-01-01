@@ -489,6 +489,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   const updateCloseTargetsPills = () => {
+    document.getElementById('close-count').textContent = closeTargetsState.length + ' seçili';
     renderPills('pills-close-list', closeTargetsState, (idx) => {
       closeTargetsState.splice(idx, 1);
       updateCloseTargetsPills();
@@ -496,6 +497,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   const updateLaunchTargetsPills = () => {
+    document.getElementById('launch-count').textContent = launchTargetsState.length + ' seçili';
     renderPills('pills-launch-list', launchTargetsState, (idx) => {
       launchTargetsState.splice(idx, 1);
       updateLaunchTargetsPills();
@@ -1089,11 +1091,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (pickerTargetMode === 'close') {
       closeTargetsState = selectedArray;
       updateCloseTargetsPills();
-      showToast(`${closeTargetsState.length} adet uygulama kapatılacaklar listesine eklendi.`);
     } else if (pickerTargetMode === 'launch') {
       launchTargetsState = selectedArray;
       updateLaunchTargetsPills();
-      showToast(`${launchTargetsState.length} adet uygulama açılış listesine eklendi.`);
     } else if (pickerTargetMode === 'trigger') {
       if (selectedArray.length > 0) {
         document.getElementById('rule-form-trigger').value = selectedArray[0];

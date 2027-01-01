@@ -61,6 +61,8 @@
 
   const nav = document.querySelector('[data-tab="background-audit"]');
   const search = byId('audit-search');
+  const sort = byId('audit-sort');
+  const byName = new Intl.Collator('tr', {numeric: true, sensitivity: 'base'});
   const status = byId('audit-status');
   const folder = byId('audit-folder');
   const filters = byId('audit-filters');
@@ -83,6 +85,7 @@
       const panel = byId('tab-background-audit');
       panel.setAttribute('aria-busy', 'true');
       search.readOnly = true;
+      sort.disabled = true;
       panel.querySelectorAll('button').forEach(item => item.disabled = true);
       status.textContent = 'İşlem sürüyor…';
       try {
@@ -93,6 +96,7 @@
         busy = false;
         panel.removeAttribute('aria-busy');
         search.readOnly = false;
+        sort.disabled = false;
         panel.querySelectorAll('button').forEach(item => item.disabled = false);
       }
     };
@@ -134,6 +138,17 @@
     if (app.inGameCloseList) tags.append(node('span', 'Toplu listede'));
     if (!app.startupOnly || app.exe) window.closeBadges.add(tags, app.exe || app.name, app.closePolicy);
     info.append(tags);
+    const entries = app.startupOnly ? [app] : app.startupItems || [];
+    if (entries.length) {
+      const details = node('details', '', 'audit-startup');
+      details.append(node('summary', 'Başlangıç kaynağı'));
+      for (const entry of entries) {
+        const source = entry.source === 'startup-folder' ? 'Başlangıç klasörü' : 'Kayıt Defteri';
+        const scope = entry.scope === 'user' ? 'Bu kullanıcı' : 'Tüm kullanıcılar';
+        details.append(node('small', [entry.name, source, scope].join(' · ')));
+      }
+      info.append(details);
+    }
     row.append(info);
     if (!locked(app) && !app.startupOnly && !app.closed) {
       const button = (text, run) => row.append(action(node('button', text, 'btn btn-secondary'), run));
@@ -181,6 +196,15 @@
     const matches = apps.filter(views[view][1]).filter(app =>
       [app.name, app.exe, ...(app.startupItems || []).map(item => item.name)]
         .some(value => value?.toLowerCase().includes(query)));
+    const key = sort.value;
+    if (key === 'name') {
+      matches.sort((a, b) => byName.compare(a.name, b.name));
+    } else if (key) {
+      const metric = app => app.closed ? -1 : (app[key] ?? -1);
+      matches.sort((a, b) => metric(b) - metric(a));
+    }
+    const memory = matches.reduce((sum, app) => sum + (app.closed ? 0 : app.totalMemoryMb || 0), 0);
+    byId('audit-count').textContent = matches.length + ' sonuç · ' + number(memory) + ' MB RAM';
     list.replaceChildren(...matches.map(appRow));
     if (!matches.length) list.textContent = 'Bu görünümde eşleşen uygulama yok.';
   }
@@ -196,6 +220,13 @@
     };
     filters.append(button);
   });
+  sort.onchange = render;
+  byId('audit-reset').onclick = () => {
+    search.value = '';
+    sort.value = '';
+    filters.firstElementChild.click();
+    search.focus();
+  };
   search.oninput = () => { if (!busy) render(); };
   const refresh = action(byId('audit-refresh'), async () => {
     audit = await api.getBackgroundAudit();
